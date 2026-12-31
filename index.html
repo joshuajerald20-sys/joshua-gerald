@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JOSHUA MIN-SUPERMARKET</title>
+  <style>
+    :root{--sea:#0d3b4c;--bg:#eef4f4;--card:#fff;--ink:#10262e;--gold:#f2a900}
+    *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+    header{background:var(--sea);color:#fff;padding:24px 5% 36px}
+    nav{display:flex;justify-content:space-between;align-items:center}
+    h1{font-size:clamp(2rem,6vw,3.6rem);line-height:1.05;margin:24px 0 8px}
+    nav a{color:#fff}
+    #search{max-width:420px;width:100%;margin-top:12px}
+    main{padding:24px 5%;display:grid;gap:32px;grid-template-columns:minmax(0,1fr) 340px;align-items:start}
+    #list{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+    .item,aside{background:var(--card);border-radius:8px;padding:16px;box-shadow:0 4px 14px #0d3b4c1a}
+    .item{border-bottom:4px solid var(--sea)}
+    .pic{height:120px;display:grid;place-items:center;font-size:58px;background:#eef4f4;border-radius:6px}
+    button,input,textarea{font:inherit;padding:10px;border-radius:4px}
+    button{background:var(--gold);color:var(--ink);border:0;font-weight:800;cursor:pointer}
+    .item button{width:100%}
+    input,textarea{width:100%;margin-bottom:10px;border:1px solid #8aa}
+    textarea{min-height:80px}
+    .row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0}
+    .row button{padding:2px 10px}
+    #msg{font-size:14px}
+    @media(max-width:820px){main{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<header>
+  <nav><strong>JOSHUA MIN-SUPERMARKET</strong><a href="#order">Cart (<span id="count">0</span>)</a></nav>
+  <h1>Home supplies, ordered online</h1>
+  <p>Choose your items, pay to 0622787459, and send us your order.</p>
+  <input id="search" placeholder="Search products" aria-label="Search products">
+</header>
+<main>
+  <section id="list"></section>
+  <aside id="order">
+    <h2>Your order</h2>
+    <div id="cart"><p>Your cart is empty. Add a product.</p></div>
+    <p><strong id="total">Total: TZS 0</strong></p>
+    <form id="form">
+      <input id="name" placeholder="Full name" required>
+      <input id="phone" type="tel" placeholder="Phone, e.g. 0712 345 678" pattern="[0-9+ ]{9,16}" required>
+      <textarea id="address" placeholder="Delivery address" required></textarea>
+      <p id="payinfo">Pay the total to: 0622787459, then enter the transaction ID.</p>
+      <input id="ref" placeholder="Payment transaction ID" required>
+      <button type="submit" style="width:100%">Send order on WhatsApp</button>
+      <p id="msg" role="status"></p>
+    </form>
+  </aside>
+</main>
+<script>
+const WHATSAPP="255622787459", PAY="0622787459";
+const PRODUCTS=[
+  [1,"Rice, 1 kg",2500,"🍚"],[2,"Beans, 1 kg",4800,"🫘"],[3,"Cooking oil, 1 litre",5000,"🛢️"],
+  [4,"Milk, half litre",1500,"🥛"],[5,"Coca-Cola soda, 500 ml",1000,"🥤"],[6,"Fanta Orange soda, 500 ml",1000,"🥤"],
+  [7,"Fanta Passion soda, 500 ml",1000,"🥤"],[8,"Sprite soda, 500 ml",1000,"🥤"],[9,"Stoney Tangawizi soda, 500 ml",1000,"🥤"],
+  [10,"Krest soda, 500 ml",1000,"🥤"],[11,"Pepsi soda, 500 ml",1000,"🥤"],[12,"Mirinda soda, 500 ml",1000,"🥤"],
+  [13,"7Up soda, 500 ml",1000,"🥤"],[14,"Mountain Dew soda, 500 ml",1000,"🥤"],[15,"Azam Cola, 500 ml",1000,"🥤"],
+  [16,"Mo Cola, 500 ml",1000,"🥤"],[17,"Azam Energy drink",700,"🥤"],[18,"Maize flour (sembe), 1 kg",1400,"🌽"],
+  [19,"Maize flour (dona), 1 kg",1400,"🌽"],[20,"Wheat flour, 1 kg",2000,"🌾"],[21,"Sugar, 1 kg",2800,"🍬"],
+  [22,"Salt, 500 g",500,"🧂"],[23,"Tea leaves, small packet",600,"🍵"],[24,"Spaghetti Santa Lucia, 500 g",2200,"🍝"],
+  [25,"Spaghetti Olvoire, 500 g",2000,"🍝"],[26,"Tomato paste, 1 sachet",500,"🍅"],[27,"Egg, each",400,"🥚"],
+  [28,"Bread, 1 loaf",2000,"🍞"],[29,"Bar soap, 1 bar",600,"🧼"],[30,"Washing powder, 500 g",1000,"🧺"],
+  [31,"Toothpaste, 50 g",2000,"🪥"],[32,"Toothbrush, each",500,"🪥"],[33,"Sanitary pads, 1 packet",2000,"🩹"],
+  [34,"Diapers, 1 packet",4000,"👶"],[35,"Tissue, 1 roll",2000,"🧻"],[36,"Drinking water, 1.5 litres",1000,"💧"],
+  [37,"Azam fruit juice, 500 ml",1000,"🧃"],[38,"Matchbox, each",100,"🔥"],[39,"Candle, each",400,"🕯️"]
+].map(([id,name,price,pic])=>({id,name,price,pic}));
+const $=id=>document.getElementById(id);
+const money=n=>"TZS "+n.toLocaleString("en-US");
+let cart={};
+try{cart=JSON.parse(localStorage.getItem("cart"))||{}}catch(e){}
+function showProducts(){
+  const q=$("search").value.toLowerCase();
+  $("list").innerHTML=PRODUCTS.filter(p=>p.name.toLowerCase().includes(q)).map(p=>`
+    <article class="item"><div class="pic" role="img" aria-label="${p.name}">${p.pic}</div>
+    <h3>${p.name}</h3><p><strong>${money(p.price)}</strong></p>
+    <button onclick="change(${p.id},1)">Add to cart</button></article>`).join("")||"<p>No products match.</p>";
+}
+function change(id,n){cart[id]=(cart[id]||0)+n;if(cart[id]<=0)delete cart[id];showCart()}
+const lines=()=>PRODUCTS.filter(p=>cart[p.id]);
+const total=()=>lines().reduce((sum,p)=>sum+p.price*cart[p.id],0);
+function showCart(){
+  $("cart").innerHTML=lines().map(p=>`<div class="row"><span>${p.name} × ${cart[p.id]}</span>
+    <span><button aria-label="Remove one" onclick="change(${p.id},-1)">−</button>
+    <button aria-label="Add one" onclick="change(${p.id},1)">+</button></span></div>`).join("")||"<p>Your cart is empty. Add a product.</p>";
+  $("total").textContent="Total: "+money(total());
+  $("count").textContent=lines().reduce((sum,p)=>sum+cart[p.id],0);
+  try{localStorage.setItem("cart",JSON.stringify(cart))}catch(e){}
+}
+$("search").oninput=showProducts;
+$("form").onsubmit=e=>{
+  e.preventDefault();
+  if(!total()){ $("msg").textContent="Add a product first."; return }
+  const text=["NEW ORDER",...lines().map(p=>`${p.name} x ${cart[p.id]} = ${money(p.price*cart[p.id])}`),
+    "Total: "+money(total()),"Name: "+$("name").value,"Phone: "+$("phone").value,
+    "Address: "+$("address").value,"Paid to: "+PAY,"Transaction ID: "+$("ref").value].join("\n");
+  $("msg").textContent="Press send in WhatsApp to finish your order.";
+  window.location.href=`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(text)}`;
+};
+showProducts();showCart();
+</script>
+</body>
+</html>
